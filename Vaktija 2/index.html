@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="bs" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vaktija BiH (14.6°) - Astronomski proračun namaskih vremena</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23065f46'/%3E%3Cpath d='M38 14a18 18 0 1 0 12 31 14 14 0 1 1-12-31z' fill='%23fbbf24'/%3E%3Cpath d='M43 20l1.8 3.6 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6z' fill='%23fbbf24'/%3E%3C/svg%3E">
+
+
+    <!-- Učitavanje Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Inter & Amiri -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tone.js za suptilni zvučni alarm -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Amiri', 'serif'],
+                    },
+                    colors: {
+                        emerald: {
+                            850: '#063d2d',
+                            950: '#022c22',
+                        },
+                        gold: {
+                            400: '#fbbf24',
+                            500: '#d4af37',
+                            600: '#b48a1e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Suptilni islamski geometrijski uzorak */
+        .islamic-pattern-dark {
+            background-color: #021c15;
+            background-image: radial-gradient(rgba(212, 175, 55, 0.08) 1px, transparent 1px),
+                              radial-gradient(rgba(16, 185, 129, 0.06) 1px, transparent 1px);
+            background-size: 36px 36px;
+            background-position: 0 0, 18px 18px;
+        }
+        .islamic-pattern-light {
+            background-color: #f8f7f3;
+            background-image: radial-gradient(rgba(6, 78, 59, 0.07) 1px, transparent 1px),
+                              radial-gradient(rgba(212, 175, 55, 0.08) 1px, transparent 1px);
+            background-size: 36px 36px;
+            background-position: 0 0, 18px 18px;
+        }
+
+        .glass-card {
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 15px rgba(212, 175, 55, 0.15); }
+            50% { box-shadow: 0 0 28px rgba(212, 175, 55, 0.35); }
+        }
+        .active-prayer-glow {
+            animation: pulse-glow 3s infinite ease-in-out;
+        }
+
+        /* Stilovi za printanje mjesečne vaktije */
+        @media print {
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #monthly-view {
+                display: block !important;
+                border: none !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+                background: transparent !important;
+            }
+            table {
+                width: 100% !important;
+                font-size: 11px !important;
+                color: #000000 !important;
+            }
+            th, td {
+                border: 1px solid #cbd5e1 !important;
+                padding: 4px 6px !important;
+            }
+        }
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.05); border-radius: 8px; }
+        ::-webkit-scrollbar-thumb { background: rgba(212, 175, 55, 0.4); border-radius: 8px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(212, 175, 55, 0.7); }
+    </style>
+</head>
+<body class="font-sans antialiased transition-colors duration-300 islamic-pattern-dark text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Notifikacijski baner (zamjena za alert) -->
+    <div id="toast-container" class="no-print fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Modal za postavke proračuna (uglovi, mezheb, ihtijat) -->
+    <div id="settings-modal" class="no-print fixed inset-0 z-40 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div class="w-full max-w-md rounded-3xl p-6 bg-white dark:bg-emerald-950 border border-emerald-800/20 dark:border-gold-500/30 shadow-2xl text-emerald-950 dark:text-white">
+            <div class="flex items-center justify-between mb-5 pb-3 border-b border-emerald-800/15 dark:border-gold-500/20">
+                <div>
+                    <h2 class="text-xl font-bold">Postavke proračuna</h2>
+                    <p class="text-xs text-emerald-700 dark:text-emerald-300/80">Astronomski parametri za Bosnu i Hercegovinu</p>
+                </div>
+                <button id="close-settings" class="p-2 rounded-xl hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="space-y-5">
+                <!-- Ugao za Zoru / Sabah -->
+                <div>
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label for="fajr-angle-input" class="text-sm font-semibold">Ugao za Zoru (Sabah)</label>
+                        <span id="fajr-angle-value" class="text-sm font-bold text-gold-600 dark:text-gold-400">14.6°</span>
+                    </div>
+                    <input id="fajr-angle-input" type="range" min="12" max="20" step="0.1" value="14.6" class="w-full accent-emerald-700 dark:accent-gold-500 cursor-pointer">
+                    <p class="text-[11px] text-slate-500 dark:text-emerald-300/60 mt-1">Standardno mjerenje za ovu aplikaciju je 14.6°.</p>
+                </div>
+
+                <!-- Ugao za Jaciju -->
+                <div>
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label for="isha-angle-input" class="text-sm font-semibold">Ugao za Jaciju</label>
+                        <span id="isha-angle-value" class="text-sm font-bold text-gold-600 dark:text-gold-400">14.6°</span>
+                    </div>
+                    <input id="isha-angle-input" type="range" min="12" max="20" step="0.1" value="14.6" class="w-full accent-emerald-700 dark:accent-gold-500 cursor-pointer">
+                </div>
+
+                <!-- Mezheb za Ikindiju -->
+                <div>
+                    <label for="asr-method-select" class="block text-sm font-semibold mb-1.5">Ikindija (Asr) mezheb</label>
+                    <select id="asr-method-select" class="w-full rounded-xl px-3.5 py-2.5 bg-emerald-50 dark:bg-emerald-900/60 border border-emerald-700/25 dark:border-gold-500/30 text-sm focus:outline-none focus:ring-2 focus:ring-gold-500">
+                        <option value="hanafi">Hanefijski (sjenka 2x – standard u BiH)</option>
+                        <option value="shafii">Šafijski / Malik / Hanbeli (sjenka 1x)</option>
+                    </select>
+                </div>
+
+                <!-- Ihtijat (sigurnosne minute) -->
+                <div>
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label for="ihtiyat-input" class="text-sm font-semibold">Ihtijat (sigurnosna korekcija)</label>
+                        <span id="ihtiyat-value" class="text-sm font-bold text-gold-600 dark:text-gold-400">0 min</span>
+                    </div>
+                    <input id="ihtiyat-input" type="range" min="-5" max="10" step="1" value="0" class="w-full accent-emerald-700 dark:accent-gold-500 cursor-pointer">
+                    <p class="text-[11px] text-slate-500 dark:text-emerald-300/60 mt-1">Dodaje ili oduzima minute za podne, ikindiju, akšam i jaciju.</p>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-3 mt-6 pt-4 border-t border-emerald-800/15 dark:border-gold-500/20">
+                <button id="reset-settings" class="px-4 py-2 rounded-xl text-xs font-semibold text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors">
+                    Vrati na 14.6°
+                </button>
+                <button id="save-settings" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-800 hover:bg-emerald-700 text-white border border-gold-500/40 shadow-md transition-colors">
+                    Sačuvaj postavke
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Glavni kontejner -->
+    <div class="w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-grow flex flex-col">
+
+        <!-- Zaglavlje -->
+        <header class="no-print flex flex-col sm:flex-row justify-between items-center gap-4 mb-6 pb-5 border-b border-emerald-800/30 dark:border-gold-500/20">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-700 to-emerald-950 border border-gold-500/40 flex items-center justify-center shadow-lg">
+                    <svg class="w-6 h-6 text-gold-400" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-emerald-950 dark:text-white flex items-center flex-wrap gap-2">
+                        Vaktija <span class="text-gold-600 dark:text-gold-400">BiH</span>
+                        <span id="header-angle-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-gold-500/20 text-gold-700 dark:text-gold-400 border border-gold-500/40">
+                            Mjerenje: 14.6°
+                        </span>
+                    </h1>
+                    <p class="text-xs sm:text-sm text-emerald-800/70 dark:text-emerald-200/70">Astronomski proračun za Bosnu i Hercegovinu</p>
+                </div>
+            </div>
+
+            <!-- Kontrole -->
+            <div class="flex flex-wrap items-center justify-center gap-2">
+                <!-- Postavke -->
+                <button id="open-settings" title="Postavke ugla i proračuna" class="p-2.5 sm:px-3 sm:py-2 rounded-xl border border-emerald-700/20 dark:border-gold-500/25 bg-white/70 dark:bg-emerald-950/60 hover:bg-white dark:hover:bg-emerald-900/60 transition-all flex items-center gap-1.5 text-sm font-medium text-emerald-900 dark:text-emerald-100 shadow-sm">
+                    <svg class="w-4 h-4 text-emerald-600 dark:text-gold-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                    <span class="hidden sm:inline">Postavke</span>
+                </button>
+
+                <!-- Alarm -->
+                <button id="alarm-toggle" title="Uključi/isključi zvučno upozorenje" class="p-2.5 sm:px-3 sm:py-2 rounded-xl border border-emerald-700/20 dark:border-gold-500/25 bg-white/70 dark:bg-emerald-950/60 hover:bg-white dark:hover:bg-emerald-900/60 transition-all flex items-center gap-1.5 text-sm font-medium text-emerald-900 dark:text-emerald-100 shadow-sm">
+                    <svg id="alarm-icon-off" class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18" class="text-rose-500"/>
+                    </svg>
+                    <svg id="alarm-icon-on" class="w-4 h-4 text-gold-500 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                    </svg>
+                    <span class="hidden sm:inline" id="alarm-label">Alarm</span>
+                </button>
+
+                <!-- Prebacivanje prikaza -->
+                <button id="view-toggle" class="px-3 py-2 rounded-xl border border-emerald-700/20 dark:border-gold-500/25 bg-white/70 dark:bg-emerald-950/60 hover:bg-white dark:hover:bg-emerald-900/60 transition-all flex items-center gap-1.5 text-sm font-medium text-emerald-900 dark:text-emerald-100 shadow-sm">
+                    <svg class="w-4 h-4 text-emerald-600 dark:text-gold-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                    <span id="view-toggle-text">Mjesečni prikaz</span>
+                </button>
+
+                <!-- Tema -->
+                <button id="theme-toggle" title="Promijeni temu" class="p-2.5 rounded-xl border border-emerald-700/20 dark:border-gold-500/25 bg-white/70 dark:bg-emerald-950/60 hover:bg-white dark:hover:bg-emerald-900/60 transition-all text-emerald-900 dark:text-gold-400 shadow-sm">
+                    <svg id="theme-icon-light" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                    </svg>
+                    <svg id="theme-icon-dark" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- Izbor grada i sat/datum -->
+        <section class="no-print grid grid-cols-1 lg:grid-cols-12 gap-5 mb-6">
+            <div class="lg:col-span-7 glass-card rounded-3xl p-6 border border-emerald-800/15 dark:border-gold-500/20 bg-white/80 dark:bg-emerald-950/70 shadow-xl flex flex-col justify-between">
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
+                    <div class="w-full sm:w-64">
+                        <label for="city-select" class="block text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-gold-400 mb-1">Odabrani grad (18 gradova BiH)</label>
+                        <div class="relative">
+                            <select id="city-select" class="w-full appearance-none bg-emerald-50/80 dark:bg-emerald-900/60 border border-emerald-700/25 dark:border-gold-500/30 rounded-xl px-4 py-2.5 pr-10 text-lg font-bold text-emerald-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-gold-500/60 transition-all cursor-pointer">
+                            </select>
+                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-emerald-700 dark:text-gold-400">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <div id="city-coords-badge" class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/80 dark:text-emerald-200 border border-emerald-300/50 dark:border-emerald-700/50">
+                            43.86° N, 18.41° E
+                        </div>
+                        <div id="method-badge" class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-semibold bg-gold-500/15 text-gold-700 dark:text-gold-400 border border-gold-500/35">
+                            Zora/Jacija: 14.6°
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Odbrojavanje -->
+                <div class="rounded-2xl p-4 sm:p-5 bg-gradient-to-r from-emerald-900 to-emerald-950 dark:from-emerald-900/90 dark:to-black/50 text-white border border-gold-500/30 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-inner">
+                    <div class="text-center sm:text-left">
+                        <p class="text-xs uppercase tracking-widest text-gold-400 font-semibold mb-1">Sljedeći namaz</p>
+                        <h2 id="next-prayer-name" class="text-2xl sm:text-3xl font-bold tracking-tight">—</h2>
+                        <p class="text-sm text-emerald-200/80 mt-0.5">Počinje u <span id="next-prayer-time" class="font-semibold text-white">--:--</span></p>
+                    </div>
+                    <div class="text-center sm:text-right">
+                        <p class="text-xs uppercase tracking-wider text-emerald-300/80 mb-1">Preostalo vremena</p>
+                        <div id="countdown-timer" class="text-3xl sm:text-4xl font-mono font-bold tracking-wider text-gold-400 tabular-nums">
+                            00:00:00
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tačno vrijeme i datumi -->
+            <div class="lg:col-span-5 glass-card rounded-3xl p-6 border border-emerald-800/15 dark:border-gold-500/20 bg-white/80 dark:bg-emerald-950/70 shadow-xl flex flex-col justify-center items-center text-center">
+                <p id="timezone-label" class="text-xs font-semibold uppercase tracking-widest text-emerald-700 dark:text-gold-400 mb-2">Tačno vrijeme (CET)</p>
+                <div id="live-clock" class="text-5xl sm:text-6xl font-bold tracking-tight text-emerald-950 dark:text-white tabular-nums mb-4">
+                    --:--:--
+                </div>
+                <div class="w-full h-px bg-gradient-to-r from-transparent via-emerald-700/20 dark:via-gold-500/30 to-transparent mb-4"></div>
+                <div class="space-y-1.5">
+                    <p id="gregorian-date" class="text-base sm:text-lg font-medium text-emerald-900 dark:text-emerald-100"></p>
+                    <p id="hijri-date" class="text-sm sm:text-base font-serif font-semibold text-gold-600 dark:text-gold-400"></p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Brzi izbor glavnih gradova -->
+        <div class="no-print flex flex-wrap gap-2 mb-6 justify-center sm:justify-start" id="quick-cities"></div>
+
+        <!-- DNEVNI PRIKAZ -->
+        <main id="daily-view" class="no-print grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 sm:gap-4 mb-8"></main>
+
+        <!-- MJESEČNI PRIKAZ -->
+        <section id="monthly-view" class="hidden glass-card rounded-3xl p-5 sm:p-6 border border-emerald-800/15 dark:border-gold-500/20 bg-white/85 dark:bg-emerald-950/75 shadow-xl mb-8">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5">
+                <div>
+                    <h2 class="text-xl font-bold text-emerald-950 dark:text-white">Mjesečna vaktija</h2>
+                    <p id="monthly-subtitle" class="text-sm text-emerald-700 dark:text-emerald-300/80"></p>
+                </div>
+                <div class="no-print flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                    <input id="day-search" type="number" min="1" max="31" placeholder="Dan (1-31)" class="w-28 px-3 py-2 rounded-xl text-sm bg-emerald-50 dark:bg-emerald-900/60 border border-emerald-700/25 dark:border-gold-500/30 focus:outline-none focus:ring-2 focus:ring-gold-500">
+                    <button id="print-monthly" class="px-3.5 py-2 rounded-xl bg-gold-500/20 hover:bg-gold-500/30 text-gold-700 dark:text-gold-400 border border-gold-500/40 text-sm font-semibold transition-colors">
+                        Printaj
+                    </button>
+                    <button id="back-to-daily" class="px-3.5 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-white text-sm font-medium transition-colors shadow-sm">
+                        ← Dnevni prikaz
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto rounded-2xl border border-emerald-800/15 dark:border-gold-500/20">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-emerald-900/10 dark:bg-emerald-900/60 text-emerald-950 dark:text-gold-400 font-semibold border-b border-emerald-800/15 dark:border-gold-500/20">
+                            <th class="py-3 px-4">Dan / Datum</th>
+                            <th class="py-3 px-3 text-center">Zora (Sabah)</th>
+                            <th class="py-3 px-3 text-center">Izlazak</th>
+                            <th class="py-3 px-3 text-center">Podne</th>
+                            <th class="py-3 px-3 text-center">Ikindija</th>
+                            <th class="py-3 px-3 text-center">Akšam</th>
+                            <th class="py-3 px-3 text-center">Jacija</th>
+                        </tr>
+                    </thead>
+                    <tbody id="monthly-table-body" class="divide-y divide-emerald-800/10 dark:divide-emerald-800/40"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Podnožje -->
+        <footer class="no-print mt-auto pt-6 border-t border-emerald-800/20 dark:border-gold-500/15 text-center text-xs sm:text-sm text-emerald-800/70 dark:text-emerald-200/60">
+            <p class="mb-1">Vremena se računaju direktno astronomskim algoritmom prema geografskim koordinatama grada i uglu sumraka od <span id="footer-angle">14.6°</span>.</p>
+            <p>Vaktija BiH (14.6°) &copy; <span id="current-year">2026</span></p>
+        </footer>
+    </div>
+
+    <script>
+        /**
+         * 18 gradova Bosne i Hercegovine sa tačnim geografskim koordinatama (latitude, longitude)
+         */
+        const CITIES = [
+            { id: 'sarajevo',     name: 'Sarajevo',     lat: 43.8563, lng: 18.4131, featured: true },
+            { id: 'mostar',       name: 'Mostar',       lat: 43.3438, lng: 17.8078, featured: true },
+            { id: 'banjaluka',    name: 'Banja Luka',   lat: 44.7722, lng: 17.1910, featured: true },
+            { id: 'tuzla',        name: 'Tuzla',        lat: 44.5384, lng: 18.6671, featured: true },
+            { id: 'zenica',       name: 'Zenica',       lat: 44.2017, lng: 17.9040, featured: true },
+            { id: 'bihac',        name: 'Bihać',        lat: 44.8120, lng: 15.8686, featured: true },
+            { id: 'konjic',       name: 'Konjic',       lat: 43.6513, lng: 17.9608, featured: true },
+            { id: 'travnik',      name: 'Travnik',      lat: 44.2264, lng: 17.6658, featured: false },
+            { id: 'bijeljina',    name: 'Bijeljina',    lat: 44.7567, lng: 19.2144, featured: false },
+            { id: 'doboj',        name: 'Doboj',        lat: 44.7333, lng: 18.0833, featured: false },
+            { id: 'gorazde',      name: 'Goražde',      lat: 43.6667, lng: 18.9756, featured: false },
+            { id: 'brcko',        name: 'Brčko',        lat: 44.8728, lng: 18.8083, featured: false },
+            { id: 'prijedor',     name: 'Prijedor',     lat: 44.9799, lng: 16.7140, featured: false },
+            { id: 'livno',        name: 'Livno',        lat: 43.8269, lng: 17.0075, featured: false },
+            { id: 'tesanj',       name: 'Tešanj',       lat: 44.6119, lng: 17.9855, featured: false },
+            { id: 'cazin',        name: 'Cazin',        lat: 44.9672, lng: 15.9431, featured: false },
+            { id: 'bugojno',      name: 'Bugojno',      lat: 44.0572, lng: 17.4508, featured: false },
+            { id: 'gornjivakuf',  name: 'Gornji Vakuf', lat: 43.9381, lng: 17.5883, featured: false }
+        ];
+
+        const PRAYER_META = [
+            { key: 'zora',     name: 'Zora (Sabah)', desc: 'Početak sabaha' },
+            { key: 'izlazak',  name: 'Izlazak sunca', desc: 'Kraj sabaha' },
+            { key: 'podne',    name: 'Podne',         desc: 'Zeval prošao' },
+            { key: 'ikindija', name: 'Ikindija',      desc: 'Poslijepodne' },
+            { key: 'aksam',    name: 'Akšam',         desc: 'Zalazak sunca' },
+            { key: 'jacija',   name: 'Jacija',        desc: 'Noćni namaz' }
+        ];
+
+        const BOSNIAN_MONTHS = [
+            'januar', 'februar', 'mart', 'april', 'maj', 'juni',
+            'juli', 'august', 'septembar', 'oktobar', 'novembar', 'decembar'
+        ];
+        const BOSNIAN_DAYS = [
+            'Nedjelja', 'Ponedjeljak', 'Utorak', 'Srijeda', 'Četvrtak', 'Petak', 'Subota'
+        ];
+
+        // Globalno stanje (učitava se iz localStorage)
+        let state = {
+            selectedCityId: localStorage.getItem('vaktija146_city') || 'sarajevo',
+            fajrAngle: parseFloat(localStorage.getItem('vaktija146_fajr_angle')) || 14.6,
+            ishaAngle: parseFloat(localStorage.getItem('vaktija146_isha_angle')) || 14.6,
+            asrMethod: localStorage.getItem('vaktija146_asr_method') || 'hanafi',
+            ihtiyat: parseInt(localStorage.getItem('vaktija146_ihtiyat') || '0', 10),
+            alarmEnabled: localStorage.getItem('vaktija146_alarm') === 'true',
+            isMonthlyView: false,
+            lastNotifiedPrayerKey: null
+        };
+
+        /* =========================================================
+         * ASTRONOMSKI PRORAČUN (prema geografskim koordinatama)
+         * ========================================================= */
+        const D2R = Math.PI / 180;
+        const R2D = 180 / Math.PI;
+
+        function fixAngle(a) { return a - 360 * Math.floor(a / 360); }
+        function fixHour(a)  { return a - 24 * Math.floor(a / 24); }
+
+        function julianDate(year, month, day) {
+            if (month <= 2) { year -= 1; month += 12; }
+            const A = Math.floor(year / 100);
+            const B = 2 - A + Math.floor(A / 4);
+            return Math.floor(365.25 * (year + 4716)) + Math.floor(30.6001 * (month + 1)) + day + B - 1524.5;
+        }
+
+        function sunPosition(jd) {
+            const D = jd - 2451545.0;
+            const g = fixAngle(357.529 + 0.98560028 * D);
+            const q = fixAngle(280.459 + 0.98564736 * D);
+            const L = fixAngle(q + 1.915 * Math.sin(g * D2R) + 0.020 * Math.sin(2 * g * D2R));
+            const e = 23.439 - 0.00000036 * D;
+            const RA = Math.atan2(Math.cos(e * D2R) * Math.sin(L * D2R), Math.cos(L * D2R)) * R2D / 15;
+            const eqT = q / 15 - fixHour(RA);
+            const decl = Math.asin(Math.sin(e * D2R) * Math.sin(L * D2R)) * R2D;
+            return { decl, eqT };
+        }
+
+        /**
+         * Automatsko određivanje vremenske zone za BiH (CET = +1, CEST = +2)
+         * DST počinje zadnje nedjelje u martu, a završava zadnje nedjelje u oktobru.
+         */
+        function getBosniaTimezoneOffset(dateObj) {
+            const year = dateObj.getFullYear();
+            const marchLast = new Date(Date.UTC(year, 2, 31));
+            const dstStartDay = 31 - marchLast.getUTCDay();
+            const dstStart = new Date(Date.UTC(year, 2, dstStartDay, 1, 0, 0));
+
+            const octLast = new Date(Date.UTC(year, 9, 31));
+            const dstEndDay = 31 - octLast.getUTCDay();
+            const dstEnd = new Date(Date.UTC(year, 9, dstEndDay, 1, 0, 0));
+
+            const utcTime = Date.UTC(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), 12, 0, 0);
+            const isDST = utcTime >= dstStart.getTime() && utcTime < dstEnd.getTime();
+            return { offset: isDST ? 2 : 1, label: isDST ? 'CEST' : 'CET' };
+        }
+
+        /**
+         * Računa tačna namaska vremena (u minutama od ponoći) za zadati datum i grad
+         */
+        function calculatePrayerTimes(dateObj, city) {
+            const tz = getBosniaTimezoneOffset(dateObj);
+            const jd = julianDate(dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate());
+            const sp = sunPosition(jd - city.lng / (15 * 24));
+
+            // Podne (solar noon) u satima
+            const dhuhrHours = fixHour(12 + tz.offset - city.lng / 15 - sp.eqT);
+
+            // Pomoćna funkcija za ugao sunca (u satima od podneva)
+            const timeForAngle = (angleDeg, isMorning) => {
+                const latR = city.lat * D2R;
+                const declR = sp.decl * D2R;
+                const cosVal = (-Math.sin(angleDeg * D2R) - Math.sin(latR) * Math.sin(declR)) /
+                               (Math.cos(latR) * Math.cos(declR));
+                const clamped = Math.max(-1, Math.min(1, cosVal));
+                const hourAngle = Math.acos(clamped) * R2D / 15;
+                return isMorning ? (dhuhrHours - hourAngle) : (dhuhrHours + hourAngle);
+            };
+
+            // Ikindija (Asr) po Hanefijskom (faktor 2) ili Šafijskom (faktor 1) mezhebu
+            const shadowFactor = state.asrMethod === 'hanafi' ? 2 : 1;
+            const asrAngleRad = -Math.atan(1 / (shadowFactor + Math.tan(Math.abs(city.lat - sp.decl) * D2R)));
+            const asrHours = timeForAngle(asrAngleRad * R2D, false);
+
+            const fajrHours    = timeForAngle(state.fajrAngle, true);
+            const sunriseHours = timeForAngle(0.833, true);
+            const sunsetHours  = timeForAngle(0.833, false);
+            const ishaHours    = timeForAngle(state.ishaAngle, false);
+
+            const iht = state.ihtiyat;
+
+            return {
+                zora:     Math.round(fajrHours * 60),
+                izlazak:  Math.round(sunriseHours * 60),
+                podne:    Math.round(dhuhrHours * 60) + iht,
+                ikindija: Math.round(asrHours * 60) + iht,
+                aksam:    Math.round(sunsetHours * 60) + iht,
+                jacija:   Math.round(ishaHours * 60) + iht
+            };
+        }
+
+        function formatMinutesToTime(totalMinutes) {
+            let mins = Math.round(totalMinutes);
+            while (mins < 0) mins += 1440;
+            while (mins >= 1440) mins -= 1440;
+            const h = Math.floor(mins / 60);
+            const m = mins % 60;
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        }
+
+        function getHijriDateString(dateObj) {
+            try {
+                const formatter = new Intl.DateTimeFormat('bs-BA-u-ca-islamic-umalqura', {
+                    day: 'numeric', month: 'long', year: 'numeric'
+                });
+                let formatted = formatter.format(dateObj);
+                if (!formatted.includes('h.g.') && !formatted.includes('AH')) formatted += ' h.g.';
+                return formatted;
+            } catch (e) {
+                return 'Hidžretski datum';
+            }
+        }
+
+        function showToast(title, message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const borderClass = type === 'alarm'
+                ? 'border-gold-500 bg-emerald-950/95 text-white'
+                : 'border-emerald-500/40 bg-white/95 dark:bg-emerald-900/95 text-emerald-950 dark:text-white';
+
+            toast.className = `pointer-events-auto p-4 rounded-2xl border shadow-2xl transform transition-all duration-300 translate-y-[-10px] opacity-0 flex items-start gap-3 ${borderClass}`;
+            toast.innerHTML = `
+                <div class="w-8 h-8 rounded-full bg-gold-500/20 flex items-center justify-center shrink-0 text-gold-400">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                    </svg>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <p class="font-bold text-sm">${title}</p>
+                    <p class="text-xs opacity-85 mt-0.5">${message}</p>
+                </div>
+            `;
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.remove('translate-y-[-10px]', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-[-10px]');
+                setTimeout(() => toast.remove(), 300);
+            }, 5000);
+        }
+
+        async function playAlarmSound() {
+            try {
+                await Tone.start();
+                const synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'sine' },
+                    envelope: { attack: 0.1, decay: 0.3, sustain: 0.2, release: 1.5 }
+                }).toDestination();
+                synth.volume.value = -10;
+                const now = Tone.now();
+                synth.triggerAttackRelease('D4', '2n', now);
+                synth.triggerAttackRelease('F#4', '2n', now + 0.3);
+                synth.triggerAttackRelease('A4', '1n', now + 0.6);
+            } catch (err) {
+                console.warn('Audio reprodukcija nije uspjela:', err);
+            }
+        }
+
+        function getSelectedCity() {
+            return CITIES.find(c => c.id === state.selectedCityId) || CITIES[0];
+        }
+
+        function getQuickCityBtnClass(isActive) {
+            return isActive
+                ? 'px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all bg-emerald-800 text-gold-400 border border-gold-500/50 shadow-md'
+                : 'px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all bg-white/60 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 border border-emerald-800/15 dark:border-gold-500/20 hover:bg-emerald-100 dark:hover:bg-emerald-900/60';
+        }
+
+        function initCitySelectors() {
+            const select = document.getElementById('city-select');
+            const quickContainer = document.getElementById('quick-cities');
+            select.innerHTML = '';
+            quickContainer.innerHTML = '';
+
+            CITIES.forEach(city => {
+                const option = document.createElement('option');
+                option.value = city.id;
+                option.textContent = city.name;
+                if (city.id === state.selectedCityId) option.selected = true;
+                select.appendChild(option);
+
+                if (city.featured) {
+                    const btn = document.createElement('button');
+                    btn.dataset.cityId = city.id;
+                    btn.textContent = city.name;
+                    btn.className = getQuickCityBtnClass(city.id === state.selectedCityId);
+                    btn.addEventListener('click', () => changeCity(city.id));
+                    quickContainer.appendChild(btn);
+                }
+            });
+
+            select.addEventListener('change', (e) => changeCity(e.target.value));
+        }
+
+        function changeCity(cityId) {
+            state.selectedCityId = cityId;
+            localStorage.setItem('vaktija146_city', cityId);
+            document.getElementById('city-select').value = cityId;
+            document.querySelectorAll('#quick-cities button').forEach(btn => {
+                btn.className = getQuickCityBtnClass(btn.dataset.cityId === cityId);
+            });
+            updateBadges();
+            updateUI();
+            if (state.isMonthlyView) renderMonthlyTable();
+        }
+
+        function updateBadges() {
+            const city = getSelectedCity();
+            document.getElementById('city-coords-badge').textContent =
+                `${city.lat.toFixed(2)}° N, ${city.lng.toFixed(2)}° E`;
+
+            const angleText = state.fajrAngle === state.ishaAngle
+                ? `${state.fajrAngle.toFixed(1)}°`
+                : `${state.fajrAngle.toFixed(1)}° / ${state.ishaAngle.toFixed(1)}°`;
+
+            document.getElementById('header-angle-badge').textContent = `Mjerenje: ${angleText}`;
+            document.getElementById('method-badge').textContent =
+                `Zora/Jacija: ${angleText}${state.ihtiyat ? ` | Ihtijat: ${state.ihtiyat > 0 ? '+' : ''}${state.ihtiyat}m` : ''}`;
+            document.getElementById('footer-angle').textContent = angleText;
+        }
+
+        function getPrayerIcon(key) {
+            switch(key) {
+                case 'zora': return `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>`;
+                case 'izlazak': return `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>`;
+                case 'podne': return `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>`;
+                case 'ikindija': return `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v3m0 12v3M5.636 5.636l2.121 2.121m8.486 8.486l2.121 2.121M3 12h3m12 0h3M5.636 18.364l2.121-2.121m8.486-8.486l2.121-2.121"/></svg>`;
+                case 'aksam': return `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10V4m0 0l-3 3m3-3l3 3M4 18h16M7 14a5 5 0 0110 0"/></svg>`;
+                case 'jacija': return `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>`;
+                default: return '';
+            }
+        }
+
+        function updateUI() {
+            const now = new Date();
+            const city = getSelectedCity();
+            const tz = getBosniaTimezoneOffset(now);
+
+            // Live sat
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            const ss = String(now.getSeconds()).padStart(2, '0');
+            document.getElementById('live-clock').textContent = `${hh}:${mm}:${ss}`;
+            document.getElementById('timezone-label').textContent = `Tačno vrijeme (${tz.label})`;
+
+            // Datumi
+            const dayName = BOSNIAN_DAYS[now.getDay()];
+            document.getElementById('gregorian-date').textContent =
+                `${dayName}, ${now.getDate()}. ${BOSNIAN_MONTHS[now.getMonth()]} ${now.getFullYear()}.`;
+            document.getElementById('hijri-date').textContent = getHijriDateString(now);
+            document.getElementById('current-year').textContent = now.getFullYear();
+
+            // Namaska vremena
+            const todayTimes = calculatePrayerTimes(now, city);
+            const currentSecondsOfDay = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+
+            let nextPrayer = null;
+            let activePrayerKey = 'jacija';
+
+            for (let i = 0; i < PRAYER_META.length; i++) {
+                const p = PRAYER_META[i];
+                const pSeconds = todayTimes[p.key] * 60;
+                if (pSeconds > currentSecondsOfDay) {
+                    nextPrayer = { ...p, seconds: pSeconds, minutes: todayTimes[p.key] };
+                    activePrayerKey = i === 0 ? 'jacija' : PRAYER_META[i - 1].key;
+                    break;
+                }
+            }
+
+            if (!nextPrayer) {
+                const tomorrow = new Date(now);
+                tomorrow.setDate(tomorrow.getDate() + 1);
+                const tomorrowTimes = calculatePrayerTimes(tomorrow, city);
+                nextPrayer = {
+                    ...PRAYER_META[0],
+                    seconds: tomorrowTimes.zora * 60 + 86400,
+                    minutes: tomorrowTimes.zora
+                };
+                activePrayerKey = 'jacija';
+            }
+
+            const diffSeconds = nextPrayer.seconds - currentSecondsOfDay;
+            const cHours = Math.floor(diffSeconds / 3600);
+            const cMins = Math.floor((diffSeconds % 3600) / 60);
+            const cSecs = diffSeconds % 60;
+
+            document.getElementById('next-prayer-name').textContent = nextPrayer.name;
+            document.getElementById('next-prayer-time').textContent = formatMinutesToTime(nextPrayer.minutes);
+            document.getElementById('countdown-timer').textContent =
+                `${String(cHours).padStart(2, '0')}:${String(cMins).padStart(2, '0')}:${String(cSecs).padStart(2, '0')}`;
+
+            if (state.alarmEnabled && cSecs === 0 && cMins === 0 && cHours === 0) {
+                const notifyId = `${now.toDateString()}_${nextPrayer.key}`;
+                if (state.lastNotifiedPrayerKey !== notifyId) {
+                    state.lastNotifiedPrayerKey = notifyId;
+                    playAlarmSound();
+                    showToast(`Nastupio je ${nextPrayer.name}`, `${city.name}: ${formatMinutesToTime(nextPrayer.minutes)}`, 'alarm');
+                }
+            }
+
+            renderDailyCards(todayTimes, activePrayerKey, nextPrayer.key);
+        }
+
+        function renderDailyCards(times, activeKey, nextKey) {
+            const container = document.getElementById('daily-view');
+            container.innerHTML = '';
+
+            PRAYER_META.forEach(p => {
+                const isNext = p.key === nextKey;
+                const isCurrent = p.key === activeKey && !isNext;
+
+                const card = document.createElement('div');
+                let classes = 'glass-card rounded-2xl p-4 sm:p-5 border transition-all duration-300 flex flex-col items-center text-center relative overflow-hidden ';
+
+                if (isNext) {
+                    classes += 'bg-gradient-to-b from-emerald-800 to-emerald-950 border-gold-500 text-white active-prayer-glow scale-[1.03] z-10 shadow-xl';
+                } else if (isCurrent) {
+                    classes += 'bg-emerald-50/90 dark:bg-emerald-900/50 border-emerald-500/40 text-emerald-950 dark:text-white shadow-md';
+                } else {
+                    classes += 'bg-white/75 dark:bg-emerald-950/60 border-emerald-800/15 dark:border-gold-500/15 text-emerald-950 dark:text-slate-100 hover:border-gold-500/40 shadow-sm';
+                }
+
+                card.className = classes;
+                card.innerHTML = `
+                    ${isNext ? '<span class="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-gold-400 animate-ping"></span>' : ''}
+                    <div class="w-10 h-10 rounded-xl mb-3 flex items-center justify-center ${isNext ? 'bg-gold-500/20 text-gold-400' : 'bg-emerald-100 dark:bg-emerald-900/80 text-emerald-700 dark:text-gold-400'}">
+                        ${getPrayerIcon(p.key)}
+                    </div>
+                    <h3 class="text-sm font-semibold ${isNext ? 'text-gold-400' : 'text-emerald-800 dark:text-emerald-200'}">${p.name}</h3>
+                    <p class="text-2xl sm:text-3xl font-bold tracking-tight my-1.5 tabular-nums">${formatMinutesToTime(times[p.key])}</p>
+                    <span class="text-[11px] font-medium ${isNext ? 'text-emerald-200/90' : 'text-slate-500 dark:text-emerald-300/60'}">
+                        ${isNext ? 'Sljedeći namaz' : (isCurrent ? 'Trenutni period' : p.desc)}
+                    </span>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function renderMonthlyTable(filterDay = '') {
+            const now = new Date();
+            const city = getSelectedCity();
+            const year = now.getFullYear();
+            const month = now.getMonth();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            document.getElementById('monthly-subtitle').textContent =
+                `${BOSNIAN_MONTHS[month]} ${year}. – ${city.name} (Zora: ${state.fajrAngle.toFixed(1)}°, Jacija: ${state.ishaAngle.toFixed(1)}°)`;
+
+            const tbody = document.getElementById('monthly-table-body');
+            tbody.innerHTML = '';
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                if (filterDay && String(d) !== String(filterDay).trim()) continue;
+
+                const dateObj = new Date(year, month, d);
+                const times = calculatePrayerTimes(dateObj, city);
+                const isToday = d === now.getDate();
+                const isFriday = dateObj.getDay() === 5;
+
+                const tr = document.createElement('tr');
+                if (isToday) {
+                    tr.className = 'bg-gold-500/20 dark:bg-gold-500/15 font-bold text-emerald-950 dark:text-gold-300';
+                } else if (isFriday) {
+                    tr.className = 'bg-emerald-100/50 dark:bg-emerald-900/30';
+                } else {
+                    tr.className = 'hover:bg-emerald-50/70 dark:hover:bg-emerald-900/30 transition-colors';
+                }
+
+                tr.innerHTML = `
+                    <td class="py-2.5 px-4 whitespace-nowrap">
+                        <span class="inline-block w-6">${d}.</span>
+                        <span class="text-xs opacity-75 ml-1">${BOSNIAN_DAYS[dateObj.getDay()].slice(0, 3)}</span>
+                        ${isToday ? '<span class="ml-2 text-[10px] uppercase px-1.5 py-0.5 rounded bg-gold-500 text-emerald-950 font-bold">Danas</span>' : ''}
+                    </td>
+                    <td class="py-2.5 px-3 text-center tabular-nums">${formatMinutesToTime(times.zora)}</td>
+                    <td class="py-2.5 px-3 text-center tabular-nums opacity-80">${formatMinutesToTime(times.izlazak)}</td>
+                    <td class="py-2.5 px-3 text-center tabular-nums">${formatMinutesToTime(times.podne)}</td>
+                    <td class="py-2.5 px-3 text-center tabular-nums">${formatMinutesToTime(times.ikindija)}</td>
+                    <td class="py-2.5 px-3 text-center tabular-nums font-semibold text-emerald-800 dark:text-gold-400">${formatMinutesToTime(times.aksam)}</td>
+                    <td class="py-2.5 px-3 text-center tabular-nums">${formatMinutesToTime(times.jacija)}</td>
+                `;
+                tbody.appendChild(tr);
+            }
+        }
+
+        function initSettingsModal() {
+            const modal = document.getElementById('settings-modal');
+            const fajrInput = document.getElementById('fajr-angle-input');
+            const ishaInput = document.getElementById('isha-angle-input');
+            const fajrVal = document.getElementById('fajr-angle-value');
+            const ishaVal = document.getElementById('isha-angle-value');
+            const asrSelect = document.getElementById('asr-method-select');
+            const ihtInput = document.getElementById('ihtiyat-input');
+            const ihtVal = document.getElementById('ihtiyat-value');
+
+            const syncInputs = () => {
+                fajrInput.value = state.fajrAngle;
+                ishaInput.value = state.ishaAngle;
+                fajrVal.textContent = `${state.fajrAngle.toFixed(1)}°`;
+                ishaVal.textContent = `${state.ishaAngle.toFixed(1)}°`;
+                asrSelect.value = state.asrMethod;
+                ihtInput.value = state.ihtiyat;
+                ihtVal.textContent = `${state.ihtiyat > 0 ? '+' : ''}${state.ihtiyat} min`;
+            };
+
+            fajrInput.addEventListener('input', () => fajrVal.textContent = `${parseFloat(fajrInput.value).toFixed(1)}°`);
+            ishaInput.addEventListener('input', () => ishaVal.textContent = `${parseFloat(ishaInput.value).toFixed(1)}°`);
+            ihtInput.addEventListener('input', () => {
+                const v = parseInt(ihtInput.value, 10);
+                ihtVal.textContent = `${v > 0 ? '+' : ''}${v} min`;
+            });
+
+            document.getElementById('open-settings').addEventListener('click', () => {
+                syncInputs();
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            });
+
+            const closeModal = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            };
+            document.getElementById('close-settings').addEventListener('click', closeModal);
+            modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+            document.getElementById('reset-settings').addEventListener('click', () => {
+                state.fajrAngle = 14.6;
+                state.ishaAngle = 14.6;
+                state.asrMethod = 'hanafi';
+                state.ihtiyat = 0;
+                syncInputs();
+            });
+
+            document.getElementById('save-settings').addEventListener('click', () => {
+                state.fajrAngle = parseFloat(fajrInput.value);
+                state.ishaAngle = parseFloat(ishaInput.value);
+                state.asrMethod = asrSelect.value;
+                state.ihtiyat = parseInt(ihtInput.value, 10);
+
+                localStorage.setItem('vaktija146_fajr_angle', state.fajrAngle);
+                localStorage.setItem('vaktija146_isha_angle', state.ishaAngle);
+                localStorage.setItem('vaktija146_asr_method', state.asrMethod);
+                localStorage.setItem('vaktija146_ihtiyat', state.ihtiyat);
+
+                updateBadges();
+                updateUI();
+                if (state.isMonthlyView) renderMonthlyTable(document.getElementById('day-search').value);
+                closeModal();
+                showToast('Postavke sačuvane', `Proračun ažuriran na ${state.fajrAngle.toFixed(1)}° / ${state.ishaAngle.toFixed(1)}°.`);
+            });
+        }
+
+        function initTheme() {
+            const html = document.documentElement;
+            const body = document.body;
+            const savedTheme = localStorage.getItem('vaktija146_theme') || 'dark';
+            const applyTheme = (theme) => {
+                const lightIcon = document.getElementById('theme-icon-light');
+                const darkIcon = document.getElementById('theme-icon-dark');
+                if (theme === 'dark') {
+                    html.classList.add('dark');
+                    body.classList.remove('islamic-pattern-light', 'text-emerald-950');
+                    body.classList.add('islamic-pattern-dark', 'text-slate-100');
+                    lightIcon.classList.remove('hidden');
+                    darkIcon.classList.add('hidden');
+                } else {
+                    html.classList.remove('dark');
+                    body.classList.remove('islamic-pattern-dark', 'text-slate-100');
+                    body.classList.add('islamic-pattern-light', 'text-emerald-950');
+                    lightIcon.classList.add('hidden');
+                    darkIcon.classList.remove('hidden');
+                }
+            };
+            applyTheme(savedTheme);
+            document.getElementById('theme-toggle').addEventListener('click', () => {
+                const newTheme = html.classList.contains('dark') ? 'light' : 'dark';
+                applyTheme(newTheme);
+                localStorage.setItem('vaktija146_theme', newTheme);
+            });
+        }
+
+        function initAlarmToggle() {
+            const btn = document.getElementById('alarm-toggle');
+            const updateAlarmUI = () => {
+                document.getElementById('alarm-icon-off').classList.toggle('hidden', state.alarmEnabled);
+                document.getElementById('alarm-icon-on').classList.toggle('hidden', !state.alarmEnabled);
+                document.getElementById('alarm-label').textContent = state.alarmEnabled ? 'Alarm on' : 'Alarm';
+            };
+            updateAlarmUI();
+            btn.addEventListener('click', () => {
+                state.alarmEnabled = !state.alarmEnabled;
+                localStorage.setItem('vaktija146_alarm', state.alarmEnabled);
+                updateAlarmUI();
+                if (state.alarmEnabled) {
+                    playAlarmSound();
+                    showToast('Zvučni alarm je uključen', 'Dobit ćete upozorenje kada nastupi sljedeći namaz.');
+                } else {
+                    showToast('Zvučni alarm je isključen', 'Obavještenja za namaz su pauzirana.');
+                }
+            });
+        }
+
+        function initViewToggle() {
+            const toggleBtn = document.getElementById('view-toggle');
+            const backBtn = document.getElementById('back-to-daily');
+            const dailyView = document.getElementById('daily-view');
+            const monthlyView = document.getElementById('monthly-view');
+            const toggleText = document.getElementById('view-toggle-text');
+            const daySearch = document.getElementById('day-search');
+
+            const setView = (showMonthly) => {
+                state.isMonthlyView = showMonthly;
+                dailyView.classList.toggle('hidden', showMonthly);
+                monthlyView.classList.toggle('hidden', !showMonthly);
+                toggleText.textContent = showMonthly ? 'Dnevni prikaz' : 'Mjesečni prikaz';
+                if (showMonthly) renderMonthlyTable(daySearch.value);
+            };
+
+            toggleBtn.addEventListener('click', () => setView(!state.isMonthlyView));
+            backBtn.addEventListener('click', () => setView(false));
+            daySearch.addEventListener('input', (e) => renderMonthlyTable(e.target.value));
+            document.getElementById('print-monthly').addEventListener('click', () => window.print());
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            initCitySelectors();
+            initSettingsModal();
+            initAlarmToggle();
+            initViewToggle();
+            updateBadges();
+            updateUI();
+            setInterval(updateUI, 1000);
+        });
+    </script>
+</body>
+</html>
